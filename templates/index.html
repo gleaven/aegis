@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEGIS Counter-UAS</title>
+    <base href="./">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="static/css/styles.css">
+</head>
+<body>
+    <!-- Background Effects -->
+    <div class="cyber-bg">
+        <div class="grid-overlay"></div>
+        <div class="scan-line"></div>
+    </div>
+
+    <!-- Top Bar -->
+    <header class="top-bar">
+        <div class="brand">
+            <div class="logo-icon">
+                <svg viewBox="0 0 40 40" width="36" height="36">
+                    <polygon points="20,2 38,12 38,28 20,38 2,28 2,12" fill="none" stroke="#FF6B2B" stroke-width="1.5"/>
+                    <polygon points="20,8 32,14 32,26 20,32 8,26 8,14" fill="none" stroke="#FF6B2B" stroke-width="1" opacity="0.6"/>
+                    <circle cx="20" cy="20" r="4" fill="#FF6B2B" opacity="0.8"/>
+                    <line x1="20" y1="2" x2="20" y2="8" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                    <line x1="38" y1="12" x2="32" y2="14" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                    <line x1="38" y1="28" x2="32" y2="26" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                    <line x1="20" y1="38" x2="20" y2="32" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                    <line x1="2" y1="28" x2="8" y2="26" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                    <line x1="2" y1="12" x2="8" y2="14" stroke="#FF6B2B" stroke-width="1" opacity="0.5"/>
+                </svg>
+            </div>
+            <div class="logo-text">
+                <span class="glitch-text" data-text="AEGIS">AEGIS</span>
+                <span class="logo-subtitle">COUNTER-UAS DEFENSE</span>
+            </div>
+        </div>
+
+        <div class="defense-status-bar">
+            <span class="defense-label">DEFENSE CONDITION</span>
+            <span class="defense-level" id="defenseLevel">NORMAL</span>
+        </div>
+
+        <div class="header-info">
+            <div class="sensor-indicators">
+                <div class="sensor-chip" id="sensorRadar">
+                    <div class="sensor-dot online"></div>
+                    <span class="sensor-name">RADAR</span>
+                    <span class="sensor-val" id="radarStrength">100%</span>
+                </div>
+                <div class="sensor-chip" id="sensorRf">
+                    <div class="sensor-dot online"></div>
+                    <span class="sensor-name">RF</span>
+                    <span class="sensor-val" id="rfStrength">100%</span>
+                </div>
+                <div class="sensor-chip" id="sensorOptical">
+                    <div class="sensor-dot online"></div>
+                    <span class="sensor-name">OPTICAL</span>
+                    <span class="sensor-val" id="opticalStrength">100%</span>
+                </div>
+                <div class="sensor-chip" id="sensorAcoustic">
+                    <div class="sensor-dot online"></div>
+                    <span class="sensor-name">ACOUSTIC</span>
+                    <span class="sensor-val" id="acousticStrength">100%</span>
+                </div>
+            </div>
+
+            <div class="stress-meter" id="stressMeter">
+                <span class="stress-label">OPR LOAD</span>
+                <div class="stress-bar-track">
+                    <div class="stress-bar-fill" id="stressBarFill"></div>
+                </div>
+                <span class="stress-value" id="stressValue">0</span>
+            </div>
+
+            <div class="edge-ai-bar">
+                <span class="eai-label">EDGE AI</span>
+                <span class="eai-zero-cloud">ZERO CLOUD</span>
+                <span class="eai-chip"><span class="eai-val" id="eaiModels">4</span> MODELS</span>
+                <span class="eai-chip"><span class="eai-val eai-counter" id="eaiCumulativeCount">0</span> inferences</span>
+                <span class="eai-chip"><span class="eai-val" id="eaiThroughput">0</span> inf/s</span>
+                <span class="eai-chip"><span class="eai-val" id="eaiLatency">0</span>ms avg</span>
+                <span class="eai-hw-badge">DGX SPARK</span>
+            </div>
+
+            <div class="mission-clock" id="missionClock">T+00:00</div>
+
+            <div class="roe-chip" id="roeChip" onclick="AEGIS.toggleROE()" title="Rules of Engagement">
+                <span class="roe-chip-icon">&#9881;</span>
+                <span class="roe-chip-label">ROE</span>
+                <span class="roe-chip-count" id="roeActiveCount">1</span>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn-cyber btn-auto" id="btnAutoEngage" onclick="AEGIS.toggleAutoEngage()">
+                    <span class="btn-text">AUTO DEFEND</span>
+                </button>
+                <button class="btn-cyber btn-start" id="btnStart" onclick="AEGIS.startScenario()">
+                    <span class="btn-text">LAUNCH HIVE STORM</span>
+                </button>
+                <button class="btn-cyber btn-reset" id="btnReset" onclick="AEGIS.resetScenario()">
+                    <span class="btn-text">RESET</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-grid">
+        <!-- Left Panel: Sensors -->
+        <aside class="panel panel-left">
+            <!-- Radar Mini Display -->
+            <div class="card sensor-card">
+                <div class="card-header">
+                    <span class="card-title">RADAR SWEEP</span>
+                    <span class="card-badge" id="radarContactCount">0 CONTACTS</span>
+                </div>
+                <div class="radar-container">
+                    <canvas id="radarCanvas" width="280" height="280"></canvas>
+                </div>
+            </div>
+
+            <!-- RF Spectrum -->
+            <div class="card sensor-card">
+                <div class="card-header">
+                    <span class="card-title">RF SPECTRUM</span>
+                    <span class="card-badge" id="rfStatus">MONITORING</span>
+                </div>
+                <div class="rf-container">
+                    <canvas id="rfCanvas" width="280" height="80"></canvas>
+                </div>
+            </div>
+
+            <!-- Detection Log -->
+            <div class="card log-card">
+                <div class="card-header">
+                    <span class="card-title">DETECTION LOG</span>
+                    <span class="card-badge" id="detectionCount">0</span>
+                </div>
+                <div class="log-list" id="detectionLog"></div>
+            </div>
+        </aside>
+
+        <!-- Center: Tactical Airspace -->
+        <section class="panel panel-center">
+            <div class="card airspace-card">
+                <div class="card-header">
+                    <span class="card-title">TACTICAL AIRSPACE</span>
+                    <div class="airspace-controls">
+                        <span class="stat-chip" id="statActive">
+                            <span class="stat-label">ACTIVE</span>
+                            <span class="stat-value">0</span>
+                        </span>
+                        <span class="stat-chip" id="statEngaged">
+                            <span class="stat-label">ENGAGED</span>
+                            <span class="stat-value">0</span>
+                        </span>
+                        <span class="stat-chip" id="statKills">
+                            <span class="stat-label">KILLS</span>
+                            <span class="stat-value">0</span>
+                        </span>
+                        <span class="stat-chip" id="statEscaped">
+                            <span class="stat-label">ESCAPED</span>
+                            <span class="stat-value">0</span>
+                        </span>
+                        <span class="stat-chip" id="statImpacts">
+                            <span class="stat-label">IMPACTS</span>
+                            <span class="stat-value">0</span>
+                        </span>
+                        <span class="stat-chip" id="statRate">
+                            <span class="stat-label">RATE</span>
+                            <span class="stat-value">0%</span>
+                        </span>
+                        <span class="stat-chip" id="statWave">
+                            <span class="stat-label">WAVE</span>
+                            <span class="stat-value">--</span>
+                        </span>
+                    </div>
+                </div>
+                <!-- Resource Bar -->
+                <div class="resource-bar">
+                    <span class="res-item">
+                        <span class="res-icon">&#9733;</span>
+                        <span class="res-label">INTERCEPTORS</span>
+                        <span class="res-value" id="resInterceptors">12</span>
+                    </span>
+                    <span class="res-item">
+                        <span class="res-icon">&#9889;</span>
+                        <span class="res-label">JAMMERS</span>
+                        <span class="res-value" id="resJammers">8</span>
+                    </span>
+                    <span class="res-item">
+                        <span class="res-icon">&#9733;&#9889;</span>
+                        <span class="res-label">COMBINED</span>
+                        <span class="res-value" id="resCombined">4</span>
+                    </span>
+                </div>
+                <!-- Launcher Status Bar -->
+                <div class="launcher-bar" id="launcherBar"></div>
+                <!-- Cost Dashboard -->
+                <div class="cost-bar" id="costBar">
+                    <span class="cost-item">
+                        <span class="cost-label">DEFENDER SPENT</span>
+                        <span class="cost-value" id="costDefender">$0</span>
+                    </span>
+                    <span class="cost-item">
+                        <span class="cost-label">ATTACKER LOSSES</span>
+                        <span class="cost-value" id="costAttacker">$0</span>
+                    </span>
+                    <span class="cost-item cost-ratio-item">
+                        <span class="cost-label">EXCHANGE RATIO</span>
+                        <span class="cost-value" id="costRatio">--</span>
+                    </span>
+                    <span class="cost-item">
+                        <span class="cost-label">LAST ENGAGEMENT</span>
+                        <span class="cost-value" id="costLast">--</span>
+                    </span>
+                </div>
+                <div class="airspace-container">
+                    <div id="airspaceMap"></div>
+                </div>
+            </div>
+
+            <!-- AI Inference Pipeline + Analysis -->
+            <div class="card analysis-card">
+                <div class="card-header">
+                    <span class="card-title">NEURAL INFERENCE PIPELINE</span>
+                    <button class="btn-cyber btn-sm" onclick="AEGIS.requestSwarmAnalysis()">
+                        <span class="btn-text">ANALYZE SWARM</span>
+                    </button>
+                </div>
+                <!-- ML Pipeline Visualization -->
+                <div class="ml-pipeline" id="mlPipeline">
+                    <div class="ml-stage">
+                        <div class="ml-stage-header">
+                            <span class="ml-stage-icon">&#9632;</span>
+                            <span class="ml-stage-name">CLASSIFY</span>
+                            <span class="ml-stage-model">RandomForest (100 trees)</span>
+                        </div>
+                        <div class="ml-stage-stats">
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlClassifyCount">0</span> runs</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlClassifyAvg">0</span>ms avg</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlClassifyLast">0</span>ms last</span>
+                        </div>
+                        <div class="ml-stage-bar"><div class="ml-stage-fill classify-fill" id="mlClassifyBar"></div></div>
+                    </div>
+                    <div class="ml-stage-arrow">&#9654;</div>
+                    <div class="ml-stage">
+                        <div class="ml-stage-header">
+                            <span class="ml-stage-icon">&#9670;</span>
+                            <span class="ml-stage-name">TRAJECTORY</span>
+                            <span class="ml-stage-model">GBR (2&times;80 trees)</span>
+                        </div>
+                        <div class="ml-stage-stats">
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlTrajectoryCount">0</span> runs</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlTrajectoryAvg">0</span>ms avg</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlTrajectoryLast">0</span>ms last</span>
+                        </div>
+                        <div class="ml-stage-bar"><div class="ml-stage-fill trajectory-fill" id="mlTrajectoryBar"></div></div>
+                    </div>
+                    <div class="ml-stage-arrow">&#9654;</div>
+                    <div class="ml-stage">
+                        <div class="ml-stage-header">
+                            <span class="ml-stage-icon">&#9733;</span>
+                            <span class="ml-stage-name">THREAT SCORE</span>
+                            <span class="ml-stage-model">DecisionTree (d=10)</span>
+                        </div>
+                        <div class="ml-stage-stats">
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlThreatCount">0</span> runs</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlThreatAvg">0</span>ms avg</span>
+                            <span class="ml-stat"><span class="ml-stat-val" id="mlThreatLast">0</span>ms last</span>
+                        </div>
+                        <div class="ml-stage-bar"><div class="ml-stage-fill threat-fill" id="mlThreatBar"></div></div>
+                    </div>
+                </div>
+                <div class="inference-feed" id="inferenceFeed">
+                    <div class="inference-feed-header" onclick="this.parentElement.classList.toggle('collapsed')" style="cursor:pointer;">
+                        <span class="inference-feed-title">LIVE INFERENCE LOG</span>
+                        <span class="inference-feed-count" id="inferenceFeedCount">0 decisions</span>
+                        <span class="inference-feed-toggle">&#9660;</span>
+                    </div>
+                    <div class="inference-feed-list" id="inferenceFeedList"></div>
+                </div>
+                <div class="metrics-grid" id="metricsGrid" style="display:none;"></div>
+                <div class="analysis-text" id="analysisText">
+                    System standing by. Initiate HIVE STORM to begin counter-UAS operations.
+                </div>
+                <!-- Tactical Advisor -->
+                <div class="advisor-panel" id="advisorPanel">
+                    <div class="advisor-header" onclick="document.getElementById('advisorPanel').classList.toggle('expanded')">
+                        <span class="advisor-title">TACTICAL ADVISOR</span>
+                        <span class="advisor-toggle">&#9660;</span>
+                    </div>
+                    <div class="advisor-body">
+                        <div class="advisor-presets">
+                            <button class="advisor-preset" onclick="AEGIS.askAdvisor('What is the current threat assessment?')">Threat Assessment</button>
+                            <button class="advisor-preset" onclick="AEGIS.askAdvisor('What is my resource status and should I conserve?')">Resource Status</button>
+                            <button class="advisor-preset" onclick="AEGIS.askAdvisor('Which targets should I prioritize?')">Priority Targets</button>
+                            <button class="advisor-preset" onclick="AEGIS.askAdvisor('What are my current vulnerabilities?')">Vulnerabilities</button>
+                        </div>
+                        <div class="advisor-log" id="advisorLog"></div>
+                        <div class="advisor-input-row">
+                            <span class="advisor-prompt">AEGIS&gt;</span>
+                            <input type="text" class="advisor-input" id="advisorInput" placeholder="Ask the tactical advisor..." onkeydown="if(event.key==='Enter')AEGIS.askAdvisor(this.value)">
+                            <button class="advisor-send" onclick="AEGIS.askAdvisor(document.getElementById('advisorInput').value)">&#9654;</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Threats & Engagements -->
+        <aside class="panel panel-right">
+            <!-- Threat List -->
+            <div class="card threat-card">
+                <div class="card-header">
+                    <span class="card-title">THREAT PRIORITY</span>
+                    <span class="card-badge threat-badge" id="threatCount">0 THREATS</span>
+                </div>
+                <div class="threat-list" id="threatList"></div>
+            </div>
+
+            <!-- Engagement Queue -->
+            <div class="card engage-card">
+                <div class="card-header">
+                    <span class="card-title">ENGAGEMENT QUEUE</span>
+                    <span class="card-badge" id="engageCount">0</span>
+                </div>
+                <div class="engage-list" id="engageList"></div>
+            </div>
+
+            <!-- Kill Assessment Log -->
+            <div class="card kill-card">
+                <div class="card-header">
+                    <span class="card-title">KILL ASSESSMENT</span>
+                    <button class="btn-cyber btn-sm" onclick="AEGIS.requestAAR()" id="btnAAR" style="display:none;">
+                        <span class="btn-text">AAR</span>
+                    </button>
+                </div>
+                <div class="kill-list" id="killList"></div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Engagement Modal -->
+    <div class="modal-overlay" id="engageModal" style="display:none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="card-title">AUTHORIZE ENGAGEMENT</span>
+                <button class="modal-close" onclick="AEGIS.closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="decoy-banner" id="decoyBanner" style="display:none;">
+                    &#9888; WARNING: Target classified as DECOY. Engagement wastes limited resources.
+                </div>
+                <div class="roe-warning-banner" id="roeBanner" style="display:none;"></div>
+                <div class="modal-drone-info" id="modalDroneInfo"></div>
+                <div class="sensor-fusion-section" id="sensorFusionSection" style="display:none;">
+                    <div class="sf-header">SENSOR FUSION CONTRIBUTION</div>
+                    <div class="sf-bars" id="sfBars"></div>
+                </div>
+                <div class="feature-attribution" id="featureAttribution" style="display:none;">
+                    <div class="fa-header">ML CLASSIFICATION RATIONALE</div>
+                    <div class="fa-bars" id="faBars"></div>
+                    <div class="fa-probs" id="faProbs"></div>
+                </div>
+                <div class="recommendation-bar" id="recommendationBar" style="display:none;">
+                    <span class="rec-label">RECOMMENDED:</span>
+                    <span class="rec-method" id="recMethod"></span>
+                    <span class="rec-rationale" id="recRationale"></span>
+                </div>
+                <div class="engage-options">
+                    <button class="btn-engage btn-kinetic" id="btnKinetic" onclick="AEGIS.confirmEngage('KINETIC')">
+                        <span class="rec-badge" style="display:none;">RECOMMENDED</span>
+                        <span class="engage-icon">&#9733;</span>
+                        <span class="engage-label">KINETIC</span>
+                        <span class="engage-desc">Interceptor Missile</span>
+                        <span class="engage-success"></span>
+                        <span class="engage-cost"></span>
+                        <span class="engage-usd">$72,000</span>
+                        <span class="engage-time">~8s</span>
+                    </button>
+                    <button class="btn-engage btn-electronic" id="btnElectronic" onclick="AEGIS.confirmEngage('ELECTRONIC')">
+                        <span class="rec-badge" style="display:none;">RECOMMENDED</span>
+                        <span class="engage-icon">&#9889;</span>
+                        <span class="engage-label">ELECTRONIC</span>
+                        <span class="engage-desc">RF Jamming</span>
+                        <span class="engage-success"></span>
+                        <span class="engage-cost"></span>
+                        <span class="engage-usd">$5</span>
+                        <span class="engage-time">~8.5s</span>
+                    </button>
+                    <button class="btn-engage btn-combined" id="btnCombined" onclick="AEGIS.confirmEngage('COMBINED')">
+                        <span class="rec-badge" style="display:none;">RECOMMENDED</span>
+                        <span class="engage-icon">&#9733;&#9889;</span>
+                        <span class="engage-label">COMBINED</span>
+                        <span class="engage-desc">Jam + Intercept</span>
+                        <span class="engage-success"></span>
+                        <span class="engage-cost"></span>
+                        <span class="engage-usd">$72,005</span>
+                        <span class="engage-time">~10s</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AAR Modal -->
+    <div class="modal-overlay" id="aarModal" style="display:none;">
+        <div class="modal-card modal-wide">
+            <div class="modal-header">
+                <span class="card-title">AFTER-ACTION REPORT — OPERATION HIVE STORM</span>
+                <button class="modal-close" onclick="document.getElementById('aarModal').style.display='none'">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="aar-stats" id="aarStats"></div>
+                <div class="aar-report" id="aarReport">Generating report...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROE Panel -->
+    <div class="roe-panel" id="roePanel">
+        <div class="roe-panel-header">
+            <span class="roe-panel-title">RULES OF ENGAGEMENT</span>
+            <button class="roe-panel-close" onclick="AEGIS.toggleROE()">&times;</button>
+        </div>
+        <div class="roe-rules">
+            <div class="roe-rule">
+                <label class="roe-label">MIN CONFIDENCE</label>
+                <input type="range" class="roe-slider" id="roeMinConfidence" min="0" max="100" value="0" oninput="AEGIS.updateROELabel(this, '%')">
+                <span class="roe-val" id="roeMinConfidenceVal">0%</span>
+            </div>
+            <div class="roe-rule">
+                <label class="roe-label">MIN THREAT SCORE</label>
+                <input type="range" class="roe-slider" id="roeMinThreat" min="0" max="100" value="0" oninput="AEGIS.updateROELabel(this, '')">
+                <span class="roe-val" id="roeMinThreatVal">0</span>
+            </div>
+            <div class="roe-rule">
+                <label class="roe-label">NO ENGAGE DECOY</label>
+                <label class="roe-toggle-wrap">
+                    <input type="checkbox" class="roe-toggle" id="roeNoDecoy" checked>
+                    <span class="roe-toggle-slider"></span>
+                </label>
+            </div>
+            <div class="roe-rule">
+                <label class="roe-label">KINETIC TTI THRESHOLD</label>
+                <input type="range" class="roe-slider" id="roeKineticTTI" min="0" max="60" value="15" oninput="AEGIS.updateROELabel(this, 's')">
+                <span class="roe-val" id="roeKineticTTIVal">15s</span>
+            </div>
+            <div class="roe-rule">
+                <label class="roe-label">ELECTRONIC ONLY RECON</label>
+                <label class="roe-toggle-wrap">
+                    <input type="checkbox" class="roe-toggle" id="roeElecRecon">
+                    <span class="roe-toggle-slider"></span>
+                </label>
+            </div>
+            <div class="roe-rule">
+                <label class="roe-label">CONSERVE LAST SALVO</label>
+                <label class="roe-toggle-wrap">
+                    <input type="checkbox" class="roe-toggle" id="roeConserveLast">
+                    <span class="roe-toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+        <button class="btn-cyber btn-sm roe-apply" onclick="AEGIS.saveROE()">
+            <span class="btn-text">APPLY ROE</span>
+        </button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="static/js/radar.js"></script>
+    <script src="static/js/app.js"></script>
+    <script src="/shared/demo-guide.js" data-demo-id="aegis"></script>
+</body>
+</html>

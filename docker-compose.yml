@@ -1,0 +1,67 @@
+# AEGIS Counter-UAS — Adaptive Engagement & Guided Intercept System.
+# Standalone compose project.
+#
+# Default mode (bundled deps):  docker compose up -d
+# BYO mode (external deps):     docker compose -f docker-compose.yml -f docker-compose.byo.yml up -d
+# With HTTPS proxy:             docker compose --profile proxy up -d
+
+services:
+  aegis:
+    build: .
+    container_name: demo-aegis
+    restart: unless-stopped
+    mem_limit: 2g
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      # Source code reads LITELLM_BASE_URL — keep the var name and point
+      # it at any OpenAI-compatible endpoint (host Ollama by default).
+      - LITELLM_BASE_URL=${OLLAMA_BASE_URL:?set OLLAMA_BASE_URL in .env to your Ollama OpenAI-compatible endpoint (e.g. http://host.docker.internal:11434/v1)}
+      - LITELLM_API_KEY=${LITELLM_API_KEY:-not-used}
+      - LITELLM_MODEL=${LLM_MODEL:?set LLM_MODEL in .env to whatever model you serve via Ollama (e.g. llama3.1, qwen2.5:7b, etc.)}
+      - POSTGRES_URL=${POSTGRES_URL:-postgresql://${POSTGRES_USER:-demo}:${POSTGRES_PASSWORD:-demo_password}@demo-postgres:5432/${POSTGRES_DB:-aegis}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Bundled dependencies ──
+  postgres:
+    image: postgres:16-alpine
+    container_name: demo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+      POSTGRES_DB: ${POSTGRES_DB:-aegis}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - aegis-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-demo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional HTTPS reverse proxy (--profile proxy).
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["proxy"]
+    container_name: aegis-caddy
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8081}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - aegis-caddy-data:/data
+      - aegis-caddy-config:/config
+    depends_on:
+      - aegis
+
+volumes:
+  aegis-postgres-data:
+  aegis-caddy-data:
+  aegis-caddy-config:
