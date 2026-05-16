@@ -482,3 +482,25 @@ so the schema looks geographic.
 ## Credits
 
 Built by Andrew Meinecke.
+
+## Components & Licensing
+
+This demo is released under Apache License 2.0. It wraps the following
+third-party components, each retaining its own license:
+
+| Component | License | Use in this demo |
+|---|---|---|
+| [scikit-learn](https://github.com/scikit-learn/scikit-learn) | BSD-3 | RandomForest classifier, GradientBoosting trajectory regressors, DecisionTree threat scorer |
+| [NumPy](https://github.com/numpy/numpy) | BSD-3 | Numerical work across the ML pipeline |
+| [FastAPI](https://github.com/fastapi/fastapi) | MIT | HTTP + WebSocket server |
+| [Uvicorn](https://github.com/encode/uvicorn) | BSD-3 | ASGI server |
+| [Jinja2](https://github.com/pallets/jinja) | BSD-3 | Dashboard templating |
+| [httpx](https://github.com/encode/httpx) | BSD-3 | Outbound LLM client |
+| [asyncpg](https://github.com/MagicStack/asyncpg) | Apache 2.0 | Async Postgres driver |
+| [PostgreSQL 16](https://www.postgresql.org/) (bundled `postgres:16-alpine`) | PostgreSQL License | AAR + engagement-history persistence |
+| [Caddy](https://github.com/caddyserver/caddy) (optional `--profile proxy`) | Apache 2.0 | HTTPS termination |
+| LLM served over OpenAI-compatible HTTP (default: [Ollama](https://github.com/ollama/ollama), MIT) | per chosen model | Tactical narrator, swarm analysis, free-form Q&A, after-action report |
+
+All bundled dependencies are under permissive licenses. The LLM
+weights you point AEGIS at carry their own license — accept them on
+first use.
